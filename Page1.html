@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Jumble Words</title>
+<style>
+body{
+    font-family:Arial,Helvetica,sans-serif;
+    margin:0;
+    text-align:center;
+    background:url('https://images.unsplash.com/photo-1555949963-aa79dcee981c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80') center/cover fixed;
+    color:#fff;
+}
+h1{
+    margin:18px;
+    color:#0ff;
+    text-shadow:2px 2px 8px #000;
+}
+#status{color:#fc0;margin:6px}
+#grid{
+    display:grid;
+    grid-template-columns:repeat(12,1fr);
+    gap:3px;
+    margin:12px auto;
+    padding:12px;
+    background:rgba(0,0,0,.6);
+    border-radius:12px;
+    width:95%;
+    max-width:560px;
+}
+.cell{
+    aspect-ratio:1/1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:rgba(0,0,0,.85);
+    border:1px solid #0ff;
+    font-size:clamp(14px,2.6vw,20px);
+    color:#0ff;
+    border-radius:6px;
+    cursor:pointer;
+    user-select:none;
+    transition:0.15s;
+}
+.cell:hover{background:rgba(0,255,204,.18)}
+.selected{background:yellow;color:#000}
+.found{background:limegreen !important;color:#fff}
+#current{color:#fc0;margin:8px 0}
+.btn{
+    margin:8px 6px;
+    padding:10px 14px;
+    border-radius:8px;
+    border:0;
+    background:#0ff;
+    color:#000;
+    font-weight:700;
+    cursor:pointer;
+}
+#win{
+    display:none;
+    color:limegreen;
+    margin-top:10px;
+    text-shadow:1px 1px 3px #000;
+    padding:6px 0;
+}
+#riddleLevel{
+    display:none;
+    margin-top:20px;
+    background:rgba(0,0,0,0.6);
+    padding:15px;
+    border-radius:12px;
+}
+input{padding:8px 10px;border-radius:5px;border:none;text-align:center;}
+</style>
+</head>
+<body>
+<h1>🔠 Jumble Words 🔠</h1>
+<div id="level1">
+<p id="status">Words Found: <span id="count">0</span> / 6</p>
+<div id="grid"></div>
+<p id="current">Current: <span id="selectedWord"></span></p>
+<div style="margin:10px">
+  <button class="btn" onclick="generateGrid()">🔄 New Puzzle</button>
+  <button class="btn" onclick="resetSelection()">↩ Reset</button>
+</div>
+<p id="win">🎉 Congratulations! You found all words! 🎉</p>
+</div>
+
+<div id="riddleLevel">
+<h2>Level 2: Solve the Riddle 🔐</h2>
+<p>How many bits are in a byte, multiplied by 4?</p>
+<input id="riddleAnswer" placeholder="Enter your answer">
+<button class="btn" onclick="checkRiddle()">Submit</button>
+<p id="riddleResult"></p>
+</div>
+
+<script>
+const words = ["PYTHON", "CLASS", "AI", "DATA", "LOOP", "CLOUD"];
+const SIZE = 12;
+let found = 0;
+let sel = [];
+let foundWords = new Set();
+
+function makeGrid(words,size=SIZE){
+  const grid=Array.from({length:size},()=>Array(size).fill(''));
+  const dirs=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
+  function placeWord(w){
+    while(true){
+      const d=dirs[Math.floor(Math.random()*dirs.length)];
+      const r=Math.floor(Math.random()*size),c=Math.floor(Math.random()*size);
+      let rr=r,cc=c,ok=true;
+      for(let i=0;i<w.length;i++){
+        if(rr<0||rr>=size||cc<0||cc>=size|| (grid[rr][cc]!=='' && grid[rr][cc]!==w[i])){ok=false;break;}
+        rr+=d[0]; cc+=d[1];
+      }
+      if(!ok) continue;
+      rr=r; cc=c;
+      for(let i=0;i<w.length;i++){grid[rr][cc]=w[i]; rr+=d[0]; cc+=d[1];}
+      break;
+    }
+  }
+  words.forEach(placeWord);
+  const A="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++) if(grid[r][c]=='') grid[r][c]=A[Math.floor(Math.random()*A.length)];
+  return grid;
+}
+
+function generateGrid(){
+  found = 0; sel=[]; foundWords.clear();
+  document.getElementById('count').textContent = found;
+  document.getElementById('selectedWord').textContent='';
+  document.getElementById('win').style.display='none';
+  const gridArr = makeGrid(words,SIZE);
+  const container=document.getElementById('grid');
+  container.innerHTML='';
+  for(let r=0;r<SIZE;r++){
+    for(let c=0;c<SIZE;c++){
+      const div=document.createElement('div');
+      div.className='cell'; div.textContent=gridArr[r][c];
+      div.dataset.r=r; div.dataset.c=c;
+      div.onclick=()=>tap(div);
+      container.appendChild(div);
+    }
+  }
+}
+
+function tap(cell){
+  if(cell.classList.contains('found')) return;
+  if(cell.classList.contains('selected')){
+    cell.classList.remove('selected');
+    sel=sel.filter(x=>x!==cell);
+  } else {
+    cell.classList.add('selected');
+    sel.push(cell);
+  }
+
+  const cur = sel.map(x=>x.textContent).join('');
+  document.getElementById('selectedWord').textContent = cur;
+
+  const selWord=cur;
+  const selRev=cur.split('').reverse().join('');
+
+  if((words.includes(selWord) || words.includes(selRev)) && !foundWords.has(selWord) && !foundWords.has(selRev)){
+    sel.forEach(x=>x.classList.add('found'));
+    found++;
+    foundWords.add(selWord);
+    foundWords.add(selRev);
+    document.getElementById('count').textContent=found;
+    if(found===words.length){
+      document.getElementById('win').style.display='block';
+      setTimeout(()=>{
+        document.getElementById('level1').style.display='none';
+        document.getElementById('riddleLevel').style.display='block';
+      },800);
+    }
+    resetSelection();
+  }
+}
+
+function resetSelection(){
+  sel.forEach(x=>x.classList.remove('selected'));
+  sel=[];
+  document.getElementById('selectedWord').textContent='';
+}
+
+function checkRiddle(){
+  const ans=document.getElementById('riddleAnswer').value.trim();
+  const res=document.getElementById('riddleResult');
+  if(ans==="32") res.textContent="✅ Correct! You solved Level 2!";
+  else res.textContent="❌ Try again!";
+}
+
+generateGrid();
+</script>
+</body>
+</html>
